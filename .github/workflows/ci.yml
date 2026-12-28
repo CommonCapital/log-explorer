@@ -1,0 +1,32 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-latest }
+          - { name: macOS, os: macos-latest }
+          - { name: Thread sanitizer, os: ubuntu-latest, sanitize: thread }
+          - { name: Address sanitizer, os: ubuntu-latest, sanitize: "address,undefined" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -DLOGX_WARNINGS_AS_ERRORS=ON "-DLOGX_SANITIZE=${{ matrix.sanitize }}"
+      - run: cmake --build build --parallel
+      - run: ctest --test-dir build --output-on-failure
+  mutations:
+    name: Tests detect broken code
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/mutations.py
+        env:
+          CXX: clang++

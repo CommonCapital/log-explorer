@@ -1,0 +1,35 @@
+cmake_minimum_required(VERSION 3.21)
+project(logx VERSION 0.1.0 DESCRIPTION "Fast queries on large log files" LANGUAGES CXX)
+
+option(LOGX_WARNINGS_AS_ERRORS "Treat warnings as errors" OFF)
+set(LOGX_SANITIZE "" CACHE STRING "Sanitizers to use, e.g. thread or address,undefined")
+if(WIN32)
+  message(FATAL_ERROR "Windows is not supported yet: files are mapped with POSIX functions.")
+endif()
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
+find_package(Threads REQUIRED)
+add_library(logx_core STATIC src/text.cpp src/filter.cpp src/table.cpp src/cli.cpp)
+target_compile_features(logx_core PUBLIC cxx_std_20)
+target_link_libraries(logx_core PUBLIC Threads::Threads)
+target_compile_options(logx_core PUBLIC -Wall -Wextra -Wpedantic -Wshadow -Wconversion
+  $<$<BOOL:${LOGX_WARNINGS_AS_ERRORS}>:-Werror>)
+if(LOGX_SANITIZE)
+  target_compile_options(logx_core PUBLIC -fsanitize=${LOGX_SANITIZE}
+    -fno-sanitize-recover=all -fno-omit-frame-pointer)
+  target_link_options(logx_core PUBLIC -fsanitize=${LOGX_SANITIZE})
+endif()
+
+add_executable(logx src/main.cpp)
+add_executable(logx_tests tests/tests.cpp)
+add_executable(logx_generate benchmarks/generate.cpp)
+foreach(program logx logx_tests logx_generate)
+  target_link_libraries(${program} PRIVATE logx_core)
+endforeach()
+
+enable_testing()
+add_test(NAME logx_tests COMMAND logx_tests)
+include(GNUInstallDirs)
+install(TARGETS logx)
